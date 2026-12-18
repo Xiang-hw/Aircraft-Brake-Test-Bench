@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "sourceExportRetained": "Production_Source_Gerber.zip",
+  "manufacturingArchive": "Manufacturing_Gerber.zip",
+  "redundantFileRemoved": "Drill_PTH_Through_Via.DRL",
+  "redundantHoleCount": 235,
+  "totalUniquePlatedHoles": 550,
+  "allDrillPositionsAndDiametersPreserved": true,
+  "allRetainedGerberBytesUnchanged": true,
+  "minimumDrillMm": 0.30002,
+  "maximumDrillMm": 1.8
+}

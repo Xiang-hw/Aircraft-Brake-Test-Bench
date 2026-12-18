@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "boardMm": [
+    99.98989399999999,
+    99.98989399999999
+  ],
+  "copperLayers": 4,
+  "components": 178,
+  "placementSides": {
+    "1": 77,
+    "2": 101
+  },
+  "schematicPagesUnchanged": 15,
+  "padNetsUnchanged": true,
+  "drcViolations": 0,
+  "trackCount": 3379,
+  "widthAudit": {
+    "passed": true,
+    "powerWidthsMil": [
+      20,
+      30
+    ],
+    "signalWidthsMil": [
+      12
+    ]
+  },
+  "silkAudit": {
+    "visibleDesignators": 178,
+    "visibleTextCount": 179,
+    "padOverlap": 0,
+    "textOverlap": 0,
+    "offBoard": 0,
+    "mountHeadConflict": 0,
+    "fontSizesMil": {
+      "40": 178
+    }
+  },
+  "mechanicalAudit": {
+    "bottomClearanceToVerifyMm": 15,
+    "U505MovedToBottom": true,
+    "C303ToC304NominalGapMm": 1.0615676,
+    "C304ToC305NominalGapMm": 1.1657076,
+    "U3BodyAboveTopMmMin": 1.5,
+    "bottomCapLeadAboveTopMmMax": 0.3,
+    "capLeadToU3LeadMmMin": 0.5,
+    "requiresPhysicalCheck": true
+  },
+  "physicalAssemblyVerified": false
+}

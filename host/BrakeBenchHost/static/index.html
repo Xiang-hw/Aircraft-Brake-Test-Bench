@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小型飞机刹车模拟台架 — 测控上位机</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- 顶部全局连接与健康栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot" id="connDot"></div>
+      <div>
+        <div class="brand-title">小型飞机刹车模拟台架 · 测控上位机</div>
+        <div class="brand-sub">
+          <span id="fwBadge" class="chip chip-muted">固件: --</span>
+          <span id="linkBadge" class="chip chip-muted">链路: 未连接</span>
+          <span id="modeBadge" class="chip chip-muted">模式: 未连接</span>
+          <span id="recBadge" class="chip chip-muted">未录制</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="link-switch" id="linkSwitch">
+        <button id="btnLinkUsb" class="link-tab active" type="button">USB 串口</button>
+        <button id="btnLinkBle" class="link-tab" type="button">蓝牙无线</button>
+      </div>
+
+      <div class="conn-group" id="usbConnGroup">
+        <select id="portSelect" class="select-ctrl" title="选择串口"></select>
+        <button id="btnRefreshPorts" class="btn btn-ghost" title="刷新串口列表">刷新</button>
+        <button id="btnConnect" class="btn btn-primary">连接串口</button>
+        <button id="btnResetMcu" class="btn btn-ghost" title="通过硬件引脚重启控制器" disabled>复位</button>
+      </div>
+
+      <div class="conn-group hidden" id="bleConnGroup">
+        <select id="bleSelect" class="select-ctrl" title="选择蓝牙设备">
+          <option value="">点击右侧扫描蓝牙设备...</option>
+        </select>
+        <button id="btnScanBle" class="btn btn-ghost" title="扫描附近 ESP32-BrakeBench 蓝牙设备">扫描蓝牙</button>
+        <button id="btnConnectBle" class="btn btn-primary">连接蓝牙</button>
+      </div>
+
+      <button id="btnDisconnect" class="btn btn-danger-soft hidden">断开连接</button>
+
+      <label class="toggle-wrap" title="自动发送心跳维持通信许可，取消勾选可测试断联自动撤能">
+        <input type="checkbox" id="chkHeartbeat" checked />
+        <span>自动心跳</span>
+      </label>
+
+      <div class="wdt-box" title="主循环峰值耗时对比 200 ms 硬件看门狗上限">
+        <div class="wdt-label">主循环峰值 <strong id="wdtText">0.0 ms</strong> / 200 ms</div>
+        <div class="progress-track"><div class="progress-fill" id="wdtBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体双栏布局 -->
+  <main class="workspace">
+    <!-- 左侧：安全状态机 + 三路执行器控制 -->
+    <aside class="left-panel">
+      <!-- 1. 安全运行许可卡（全中文） -->
+      <section class="card safety-card">
+        <div class="card-head">
+          <h2>安全运行许可 & 保护链</h2>
+          <span class="state-pill state-offline" id="statePill">未连接</span>
+        </div>
+
+        <div class="fault-banner hidden" id="faultBanner">
+          <span>锁存故障：</span><strong id="faultText">无</strong>
+        </div>
+
+        <div class="led-grid">
+          <div class="led-item" id="ledArmed" title="对应底板信号 ACT_ARMED"><span class="led"></span><span>硬件许可放行</span></div>
+          <div class="led-item" id="ledNfault" title="对应底板信号 ACT_NFAULT"><span class="led"></span><span>电源/看门狗/过流</span></div>
+          <div class="led-item" id="ledEstop" title="对应底板信号 ESTOP_SENSE"><span class="led"></span><span>实体急停回路</span></div>
+          <div class="led-item" id="ledBldAlm" title="对应底板信号 BLD_ALM"><span class="led"></span><span>飞轮驱动报警</span></div>
+        </div>
+
+        <div class="safety-actions">
+          <button id="btnArm" class="btn btn-arm" disabled>请求使能</button>
+          <button id="btnStop" class="btn btn-estop" disabled>急停撤能</button>
+        </div>
+        <div class="safety-subactions">
+          <button id="btnClearFault" class="btn btn-secondary" disabled>清除故障锁存</button>
+          <div class="inline-mini">
+            <span>断联超时(ms)</span>
+            <input type="number" id="inpTimeout" value="5000" min="1000" max="60000" step="1000" />
+            <button id="btnSetTimeout" class="btn btn-ghost btn-sm" disabled>设定</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 飞轮电机驱动 -->
+      <section class="card">
+        <div class="card-head">
+          <h2>飞轮电机 · BLD-300B</h2>
+          <span class="chip chip-muted" id="bldMeta">停止 · 正转 · 0%</span>
+        </div>
+
+        <div class="row-between">
+          <div class="btn-group">
+            <button id="btnBldEnOn" class="btn btn-secondary btn-sm" disabled>启动运行</button>
+            <button id="btnBldEnOff" class="btn btn-ghost btn-sm" disabled>撤销运行</button>
+          </div>
+          <div class="btn-group">
+            <button id="btnBldFwd" class="btn btn-ghost btn-sm" disabled>正转</button>
+            <button id="btnBldRev" class="btn btn-ghost btn-sm" disabled>反转</button>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="row-between">
+            <span class="muted">调速占空比 (2 kHz)</span>
+            <strong class="mono-val" id="bldPwmVal">0%</strong>
+          </div>
+          <input type="range" id="sldBldPwm" min="0" max="100" value="0" disabled />
+          <div class="quick-row">
+            <button class="btn btn-chip" data-bld-pwm="0" disabled>0%</button>
+            <button class="btn btn-chip" data-bld-pwm="10" disabled>10%</button>
+            <button class="btn btn-chip" data-bld-pwm="20" disabled>20%</button>
+            <button class="btn btn-chip" data-bld-pwm="30" disabled>30%</button>
+            <button class="btn btn-chip" data-bld-pwm="50" disabled>50%</button>
+          </div>
+        </div>
+
+        <div class="row-between mt-8">
+          <span class="warn-hint">⚠ 制动试验期间禁止用电机快停替代机轮电刹</span>
+          <button id="btnBldBrk" class="btn btn-warn btn-sm" disabled>电机快停: 关</button>
+        </div>
+      </section>
+
+      <!-- 3. 独立机轮电刹 -->
+      <section class="card">
+        <div class="card-head">
+          <h2>独立机轮电刹 · 50 Hz 脉冲</h2>
+          <span class="chip chip-muted mono-val" id="brakeMeta">1000 µs (0%)</span>
+        </div>
+
+        <div class="slider-block">
+          <div class="row-between">
+            <span class="muted">制动指令（无信号无刹车）</span>
+            <strong class="mono-val" id="brakeVal">0%</strong>
+          </div>
+          <input type="range" id="sldBrake" min="0" max="100" value="0" disabled />
+          <div class="quick-row">
+            <button class="btn btn-chip" data-brake="0" disabled>释放 0%</button>
+            <button class="btn btn-chip" data-brake="25" disabled>25%</button>
+            <button class="btn btn-chip" data-brake="50" disabled>50%</button>
+            <button class="btn btn-chip" data-brake="75" disabled>75%</button>
+            <button class="btn btn-chip" data-brake="100" disabled>满刹 100%</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 电动推杆（改为行程滑块 + 冷却时长实时换算） -->
+      <section class="card">
+        <div class="card-head">
+          <h2>电动推杆 · L6203 (10% 工作制)</h2>
+          <span class="chip chip-muted" id="actMeta">已停止</span>
+        </div>
+
+        <div class="slider-block" style="margin-top:2px;">
+          <div class="row-between">
+            <span class="muted">目标行程 (标称速度 4 mm/s)</span>
+            <strong class="mono-val" id="actStrokeText">2.0 mm</strong>
+          </div>
+          <input type="range" id="sldActStroke" min="0.2" max="10.0" step="0.2" value="2.0" />
+          <div class="stroke-calc-bar">
+            <span>预计通电：<strong class="mono-val" id="actCalcRunText">500 ms</strong></span>
+            <span>需冷却(9倍)：<strong class="mono-val text-purple" id="actCalcCoolText">4.5 s</strong></span>
+          </div>
+          <div class="quick-row mt-6">
+            <button class="btn btn-chip" data-act-stroke="0.6">0.6 mm (150ms)</button>
+            <button class="btn btn-chip" data-act-stroke="1.0">1.0 mm</button>
+            <button class="btn btn-chip" data-act-stroke="2.0">2.0 mm</button>
+            <button class="btn btn-chip" data-act-stroke="5.0">5.0 mm</button>
+            <button class="btn btn-chip" data-act-stroke="10.0">10 mm</button>
+          </div>
+        </div>
+
+        <div class="act-action-row mt-8">
+          <button id="btnActExt" class="btn btn-secondary btn-sm" disabled>推杆伸出</button>
+          <button id="btnActRet" class="btn btn-secondary btn-sm" disabled>推杆缩回</button>
+          <button id="btnActStop" class="btn btn-danger-soft btn-sm" disabled>立即停止</button>
+        </div>
+
+        <div class="cool-box">
+          <div class="row-between">
+            <span class="muted">当前冷却保护倒计时</span>
+            <strong class="mono-val" id="actCoolText">已就绪 (0.0 s)</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill fill-purple" id="actCoolBar" style="width:0%"></div></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 右侧：KPI 数值大卡 + 实时曲线 + 多功能工程面板 -->
+    <section class="right-panel">
+      <!-- 3 块实时 KPI 卡片（单路推杆测力版） -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-cyan">
+          <div class="kpi-top">
+            <span class="kpi-label">飞轮转速（编码器）</span>
+            <span class="chip chip-ok" id="kpiEncTag">四倍频测速</span>
+          </div>
+          <div class="kpi-value"><span id="valRpm">0.0</span><small>RPM</small></div>
+          <div class="kpi-foot">累计脉冲计数: <span id="valEncCnt" class="mono-val">0</span></div>
+        </div>
+
+        <div class="kpi-card kpi-green">
+          <div class="kpi-top">
+            <span class="kpi-label">推杆对轮作用力（J61 实测）</span>
+            <span class="chip chip-muted" id="kpiPushTag">无有效数据</span>
+          </div>
+          <div class="kpi-value"><span id="valPush">--</span><small>N</small></div>
+          <div class="kpi-foot">传感器原码: <span id="valPushRaw" class="mono-val">0</span> · 零点 <span id="valPushTare" class="mono-val">0</span></div>
+        </div>
+
+        <div class="kpi-card kpi-orange">
+          <div class="kpi-top">
+            <span class="kpi-label">橡胶胎面温度</span>
+            <span class="chip chip-muted" id="kpiTempTag">无有效数据</span>
+          </div>
+          <div class="kpi-value"><span id="valTemp">--</span><small>℃</small></div>
+          <div class="kpi-foot">温升 <span id="valTempRise" class="mono-val">--</span> · 最高 <span id="valTempMax" class="mono-val">--</span></div>
+        </div>
+      </div>
+
+      <!-- 实时曲线画布 -->
+      <section class="card chart-card">
+        <div class="card-head">
+          <div class="chart-title-wrap">
+            <h2>实时遥测曲线</h2>
+            <div class="legend-checks">
+              <label class="leg leg-cyan"><input type="checkbox" id="chkCurveRpm" checked /> 飞轮转速 (|RPM|)</label>
+              <label class="leg leg-green"><input type="checkbox" id="chkCurvePush" checked /> 推杆对轮作用力 (N)</label>
+              <label class="leg leg-orange"><input type="checkbox" id="chkCurveTemp" checked /> 胎面温度 (℃)</label>
+            </div>
+          </div>
+          <div class="btn-group">
+            <select id="selChartWindow" class="select-ctrl select-sm">
+              <option value="15">时间窗 15 s</option>
+              <option value="30" selected>时间窗 30 s</option>
+              <option value="60">时间窗 60 s</option>
+            </select>
+            <button id="btnClearChart" class="btn btn-ghost btn-sm">清屏</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="telemetryCanvas"></canvas>
+        </div>
+      </section>
+
+      <!-- 底部多标签页工程区 -->
+      <section class="card tabs-card">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="tabRecord">试验记录与 CSV 导出</button>
+          <button class="tab-btn" data-tab="tabCal">推杆力传感器标定</button>
+          <button class="tab-btn" data-tab="tabSim">裸板仿真调试</button>
+          <button class="tab-btn" data-tab="tabTerm">串口原始终端</button>
+        </div>
+
+        <!-- Tab 1: 试验记录 -->
+        <div class="tab-pane active" id="tabRecord">
+          <div class="form-grid-3">
+            <label class="field">
+              <span>试验编号</span>
+              <input type="text" id="inpTrialId" value="TRIAL_001" />
+            </label>
+            <label class="field">
+              <span>硬件 / 接线版本</span>
+              <input type="text" id="inpWiringVer" value="V2_100mm_4L_20261201" />
+            </label>
+            <label class="field">
+              <span>试验备注</span>
+              <input type="text" id="inpNotes" placeholder="例：裸板仿真演示 / 低速制动试验" />
+            </label>
+          </div>
+          <div class="row-between mt-10">
+            <div class="btn-group">
+              <button id="btnRecStart" class="btn btn-primary" disabled>● 开始录制 CSV</button>
+              <button id="btnRecStop" class="btn btn-danger hidden">■ 停止并保存</button>
+              <button id="btnRefreshLogs" class="btn btn-ghost btn-sm">刷新文件列表</button>
+            </div>
+            <div class="muted mono-val" id="recStatusText">尚未录制</div>
+          </div>
+          <div class="log-files-list" id="logFilesList"></div>
+        </div>
+
+        <!-- Tab 2: 单路推杆力传感器标定（J61） -->
+        <div class="tab-pane" id="tabCal">
+          <!-- 向导式两步重物标定专区 -->
+          <div class="auto-cal-box">
+            <div class="row-between">
+              <div>
+                <h3 style="color:#f8fafc; font-size:13px;">单路推杆力传感器两步标定（J61 · 自动识别正负号并写入 NVS）</h3>
+                <div class="muted">第 1 步空载点击「空载清零」→ 第 2 步放上已知重物（默认 571 g ≈ 5.60 N）点击「采集并保存比例系数」即可完成。</div>
+              </div>
+              <button id="btnRefreshRaw" class="btn btn-ghost btn-sm" disabled>刷新实时原码</button>
+            </div>
+
+            <div class="auto-cal-params mt-8">
+              <button id="btnWizardTare" class="btn btn-secondary btn-sm" disabled>① 空载清零 (TARE)</button>
+              <label class="inline-mini">
+                <span>已知重物质量 (g)</span>
+                <input type="number" id="inpCalMassG" value="571" min="10" max="50000" step="1" style="width:78px;" />
+              </label>
+              <span class="muted mono-val" id="calWeightNewtonText">≈ 5.60 N</span>
+              <button id="btnWizardCal" class="btn btn-primary btn-sm" disabled>② 放好重物 · 计算并写入 NVS</button>
+            </div>
+
+            <div class="auto-cal-result hidden mt-8" id="singleCalResultBox">
+              <div class="formula-main" id="singleCalResultTitle">标定完成</div>
+              <div class="muted mono-val mt-6" id="singleCalResultDetail">--</div>
+            </div>
+          </div>
+
+          <!-- 快捷清零与手动微调 -->
+          <div class="cal-grid cal-grid-2 mt-10">
+            <div class="subbox">
+              <h3>常用清零与统计重置</h3>
+              <div class="btn-group mt-8">
+                <button id="btnTarePush" class="btn btn-secondary btn-sm" disabled>推杆力清零 (TARE)</button>
+                <button id="btnResetStats" class="btn btn-ghost btn-sm" disabled>重置编码器计数与温升</button>
+              </div>
+              <div class="muted mt-8">装上机架或改变垫片后，务必先在不受力状态下点击「推杆力清零」。</div>
+            </div>
+
+            <div class="subbox">
+              <h3>手动微调比例系数 (原码/N → NVS)</h3>
+              <div class="inline-form mt-6">
+                <span>推杆比例系数</span>
+                <input type="number" id="inpScalePush" step="0.01" value="10340.2" style="width:110px;" />
+                <button id="btnCalPush" class="btn btn-secondary btn-sm" disabled>手动保存</button>
+              </div>
+              <div class="muted mono-val mt-8" id="calSummaryText">NVS 参数待同步...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: 裸板仿真 -->
+        <div class="tab-pane" id="tabSim">
+          <div class="row-between">
+            <span class="muted">仅在「裸板仿真模式」下可用，可在底板焊接期间完整演练故障锁存与曲线录制。</span>
+            <button id="btnSimScenario" class="btn btn-primary btn-sm" disabled>▶ 一键模拟完整着陆制动过程 (12s)</button>
+          </div>
+          <div class="sim-grid mt-10">
+            <div class="subbox">
+              <h3>硬件保护链故障模拟</h3>
+              <div class="sim-fault-btns mt-6">
+                <button class="btn btn-ghost btn-sm" data-sim-toggle="ESTOP" disabled>模拟实体急停: 关</button>
+                <button class="btn btn-ghost btn-sm" data-sim-toggle="NFAULT" disabled>模拟欠压/过流: 关</button>
+                <button class="btn btn-ghost btn-sm" data-sim-toggle="BLD_ALM" disabled>模拟驱动报警: 关</button>
+                <button class="btn btn-ghost btn-sm" data-sim-toggle="WDI_STOP" disabled>模拟停看门狗: 关</button>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3>传感器数值模拟注入</h3>
+              <div class="inline-form mt-6">
+                <span class="w-70">飞轮转速</span>
+                <input type="number" id="inpSimRpm" value="1500" step="100" />
+                <button id="btnSimRpm" class="btn btn-secondary btn-sm" disabled>注入</button>
+                <button id="btnSimRpmOff" class="btn btn-ghost btn-sm" disabled>关闭</button>
+              </div>
+              <div class="inline-form mt-6">
+                <span class="w-70">推杆原码</span>
+                <input type="number" id="inpSimHxPush" value="15000" step="500" />
+                <button id="btnSimHxPush" class="btn btn-secondary btn-sm" disabled>注入</button>
+                <button id="btnSimHxPushOff" class="btn btn-ghost btn-sm" disabled>关闭</button>
+              </div>
+              <div class="inline-form mt-6">
+                <span class="w-70">胎面温度</span>
+                <input type="number" id="inpSimTemp" value="36.5" step="1.0" />
+                <button id="btnSimTemp" class="btn btn-secondary btn-sm" disabled>注入</button>
+                <button id="btnSimTempOff" class="btn btn-ghost btn-sm" disabled>关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: 原始串口终端 -->
+        <div class="tab-pane" id="tabTerm">
+          <div class="terminal-box" id="terminalLog"></div>
+          <div class="term-input-row">
+            <input type="text" id="inpRawCmd" placeholder="输入底层串口指令（如 HELP / STATUS / SENSORS / ARM）..." />
+            <button id="btnSendRaw" class="btn btn-primary btn-sm" disabled>发送</button>
+            <button id="btnClearTerm" class="btn btn-ghost btn-sm">清空</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

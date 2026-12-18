@@ -1,0 +1,86 @@
+{
+  "ESP32_Brake_V2_100mm_4L.epro2": {
+    "bytes": 2542712,
+    "sha256": "f6c7ef8d57f790d540a2b51f4572acb9156b388393023c1f7f55baeaba7eb8b0"
+  },
+  "Manufacturing_Gerber.zip": {
+    "bytes": 1174057,
+    "sha256": "74ca955c079377458c3c53ffc420a476061f1cea47e8b64958e6e842129f5564"
+  },
+  "Production_Source_Gerber.zip": {
+    "bytes": 1205514,
+    "sha256": "f01c6f146d14a6e300084c0d49f02654aa76b162ef79257d05f8886b3ecd0e31"
+  },
+  "Production_Placement_mm.csv": {
+    "bytes": 80490,
+    "sha256": "7fffa2eaca30e4f368fb3fd48185e6fbe73dfe991feb161002002dc803fef872"
+  },
+  "Assembly_top.svg": {
+    "bytes": 201493,
+    "sha256": "8a3b044ed5470102b5c5b305e512d1f9530613798ed2b85ac701c2660f9a942d"
+  },
+  "Assembly_bottom.svg": {
+    "bytes": 305268,
+    "sha256": "8a9b4b21624b501b84fd2468ba5b20b3a589abe5ab676fd514bf91d3316188cc"
+  },
+  "Editor_View_top.png": {
+    "bytes": 726890,
+    "sha256": "29695838e4163e5caaa0de260091d43cd4a972e633e89ba39b4eb460e5603ac9"
+  },
+  "Editor_View_bottom.png": {
+    "bytes": 805667,
+    "sha256": "ca3ed4d9f6e08bfe93b21da04a613a101cc4a770296c000b6c97e4049e2495d7"
+  },
+  "BOM_Reference.csv": {
+    "bytes": 14423,
+    "sha256": "0dd9937e6cb3771924791cb330bfcd8e04e00c6e6f963a42d1f098e109d28c10"
+  },
+  "Connector_Pinout.csv": {
+    "bytes": 2942,
+    "sha256": "0b51eadaf2f942fd4726cc8bea5ff768813a0cf2d374e430c89732bbd5f6ad35"
+  },
+  "Assembly_Notes.md": {
+    "bytes": 2026,
+    "sha256": "3e84ef4320b5763f73939440930f9e650794bfb967fd48e0aab26e2b59db7fa6"
+  },
+  "Manufacturing_Review.md": {
+    "bytes": 3070,
+    "sha256": "4e61ceeb3f9aa584ccafb249ecf52e84383684aa8d8679d4eba40d669534e02e"
+  },
+  "mfg_drill_file_audit.json": {
+    "bytes": 407,
+    "sha256": "3611ded362a35049750c457ce42d9a7322d2bc47f569634f98b2e5f4816dbd27"
+  },
+  "mfg_factory_release_design_summary.json": {
+    "bytes": 1035,
+    "sha256": "841ad941858aa5b3a257d4e56fc366b02870ccbb661602469281ae1b4f5e683d"
+  },
+  "mfg_factory_release_drc.json": {
+    "bytes": 147,
+    "sha256": "bcecab466975deec1fec102618a846f3efc015aad81f67c0a99374eb016ad6ad"
+  },
+  "mfg_factory_release_schematic_comparison.json": {
+    "bytes": 7150,
+    "sha256": "6b9040d03333df95834ea5205d9d706168690f7f36fc1b44e0296af036cfba09"
+  },
+  "mfg_factory_release_silk_body_audit.json": {
+    "bytes": 88,
+    "sha256": "b42404124829710a3dc26f532d6b83773c396e73674ab24cddde41cb5a26ec38"
+  },
+  "mfg_factory_release_dfm.json": {
+    "bytes": 296838,
+    "sha256": "caeb3c4319944c29a906bf5868979f2d628b56cf2fd3bea8468b546b6829b9f1"
+  },
+  "mfg_warning_disposition.json": {
+    "bytes": 238661,
+    "sha256": "1574df9570155f0246f112b1a6efb1fd304968d2de69588b2cbca6896a76c53b"
+  },
+  "mfg_factory_text_limits.json": {
+    "bytes": 145,
+    "sha256": "4eb786d9fa32e722df4d2f8a4a0dc60098b8c6ced46ec5c4247c8a7efab60d41"
+  },
+  "mfg_via_in_land_actual.json": {
+    "bytes": 478,
+    "sha256": "00c42ee86e1817731844039a89c5c53c3a24f3605a9ee9fd396c12466835334c"
+  }
+}

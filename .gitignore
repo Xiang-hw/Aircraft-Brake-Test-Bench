@@ -1,0 +1,24 @@
+# Build & IDE caches
+.build*/
+build/
+*.o
+*.d
+*.elf
+*.map
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary logs (keep curated benchmark logs in tests/logs/)
+host/BrakeBenchHost/logs/*.csv
